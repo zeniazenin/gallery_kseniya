@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Kseniya Galper — Paintings</title>
+  <meta name="description" content="Eight paintings by Kseniya Galper, each hung in its own room. Move your head; the room moves with you." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.min.js" } }
+  </script>
+</head>
+<body>
+
+  <!-- 3D layer -->
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="veil" aria-hidden="true"></div>
+
+  <!-- Flat text layer -->
+  <header class="ui ui-top">
+    <a class="wordmark" href="#" id="wordmark">Kseniya Galper</a>
+    <nav class="topnav">
+      <button class="link" id="btn-about" aria-haspopup="dialog" aria-controls="about">About</button>
+      <a class="link" href="https://www.instagram.com/kseniyagalper/" target="_blank" rel="noopener">Instagram</a>
+    </nav>
+  </header>
+
+  <aside class="ui ui-side ui-side-left">
+    <button class="arrow" id="btn-prev" aria-label="Previous room">
+      <span class="arrow-glyph">&larr;</span><span class="arrow-text">Prev</span>
+    </button>
+  </aside>
+  <aside class="ui ui-side ui-side-right">
+    <button class="arrow" id="btn-next" aria-label="Next room">
+      <span class="arrow-text">Next</span><span class="arrow-glyph">&rarr;</span>
+    </button>
+  </aside>
+
+  <footer class="ui ui-bottom">
+    <div class="caption">
+      <div class="index"><span id="idx">01</span><span class="of">/ <span id="total">08</span></span></div>
+      <h1 class="title" id="title">—</h1>
+      <p class="meta" id="meta">—</p>
+    </div>
+    <ol class="dots" id="dots" aria-label="Rooms"></ol>
+    <div class="tracking-controls">
+    <button class="recenter" id="recenter" title="Center the view (R)">Recenter</button>
+    <button class="status" id="status" title="Toggle head tracking" aria-live="polite">
+      <span class="dot"></span><span class="status-text">Cursor</span>
+    </button>
+    </div>
+  </footer>
+
+  <p class="ui hint" id="hint" aria-live="polite"></p>
+
+  <!-- Landing -->
+  <section class="panel landing" id="landing" role="dialog" aria-modal="true" aria-labelledby="landing-title">
+    <div class="landing-inner">
+      <p class="eyebrow">Eight paintings · eight rooms</p>
+      <h2 class="display" id="landing-title">Kseniya<br/>Galper</h2>
+      <p class="lede">Each painting hangs in a room built for it. With your camera on, the room follows your head — lean, and look around the picture. Nothing is recorded; the video never leaves your device.</p>
+      <div class="actions">
+        <button class="btn btn-solid" id="enter-cam">Enter with camera</button>
+        <button class="btn" id="enter-nocam">Enter without</button>
+      </div>
+      <p class="fine" id="landing-fine">Camera tracking runs locally. Hold still briefly to calibrate.</p>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section class="panel about" id="about" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
+    <button class="close" id="btn-close-about" aria-label="Close">Close &times;</button>
+    <div class="about-inner">
+      <p class="eyebrow">About</p>
+      <h2 class="display sm" id="about-title">Kseniya Galper</h2>
+      <div class="about-text" id="about-text"></div>
+      <p class="eyebrow" style="margin-top:3rem">How this works</p>
+      <p class="about-body">The rooms are three-dimensional. If you allowed the camera, your head position is read from the video feed (on this device only) and the view is re-projected so the screen behaves like a window. Without the camera, move the cursor, or tilt your phone.</p>
+      <p class="about-body">Tracking follows the midpoint between your eyes, not where you are looking. Hold still to calibrate, then lean gently left or right. Use Recenter whenever you change seats. Some paintings are wall-mounted; others hang on fine cables within the room.</p>
+      <p class="about-body keys"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> change rooms &nbsp;·&nbsp; <kbd>C</kbd> toggle camera &nbsp;·&nbsp; <kbd>Esc</kbd> close</p>
+    </div>
+  </section>
+
+  <video id="cam" playsinline muted autoplay hidden></video>
+
+  <script type="module" src="js/app.js?v=2"></script>
+</body>
+</html>
