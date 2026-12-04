@@ -172,6 +172,8 @@ body.switching .caption > * { opacity: 0; transform: translateY(6px); }
 .dots li { position: relative; }
 .dots li button { position: absolute; inset: -8px 0; width: 100%; }
 .tracking-controls { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.tracking-actions { display: flex; align-items: center; gap: 16px; }
+.ui .recenter[hidden] { display: none; }
 .ui .recenter { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.6; }
 .ui .recenter:hover { opacity: 1; }
 @media (max-width: 719px) {

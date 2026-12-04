@@ -146,24 +146,21 @@ export class FaceTracker {
     this.onStatus = onStatus || (() => {});
     this.pose = { x: 0, y: 0, z: 1, ok: false };
     this.running = false;
-    // Normalized [0..1] One Euro filters: calm at rest, snappy during deliberate motion.
-    // Match Z responsiveness to X/Y so depth tracks in phase with real head motion
-    // (any Z lag breaks retinal scale cancellation and makes Z feel like a zoom lens).
-    this.fx = new OneEuro(0.35, 10.0, 0.8);
-    this.fy = new OneEuro(0.35, 10.0, 0.8);
-    this.fs = new OneEuro(0.35, 22.0, 0.8);
+    // Normalized [0..1] One Euro filters: rock-steady at rest, responsive in motion.
+    this.fx = new OneEuro(0.45, 14.0, 0.9);
+    this.fy = new OneEuro(0.45, 14.0, 0.9);
+    this.fs = new OneEuro(0.35, 20.0, 0.8);
     this.neutral = null; // { x, y, size }
     this.samples = [];
     this.lastSeen = 0;
     // Physical camera model: ~62 deg long-axis FOV typical of laptop webcams and
     // phone front cameras (automatically flips to vertical axis on portrait phones).
-    // gain.z MUST be 1.0 for true Kooima window optics (E_virtual / E_real = 1).
     this.camLongFov = 62;
-    this.gain = { x: 1.35, y: 1.25, z: 1.0 };
+    this.gain = { x: 1.25, y: 1.15, z: 1.0 };
     this._camPortrait = null;
     // Trailing-circle hysteresis deadband in pose units: eliminates micro-drift at rest
     // while pulling smoothly with zero pop as soon as intentional head motion begins.
-    this.deadband = { xy: 0.01, z: 0.014 };
+    this.deadband = { xy: 0.006, z: 0.015 };
     this._settled = { x: 0, y: 0, z: 1 };
     this.mirror = true;
     this.backend = 'none'; // 'landmarker' | 'detector'
@@ -470,9 +467,9 @@ export class PointerTracker {
       const vh = window.visualViewport?.height || window.innerHeight || 1;
       const nx = (p.clientX / vw) * 2 - 1;
       const ny = -((p.clientY / vh) * 2 - 1);
-      // Same Z_0-relative units as FaceTracker (sweeps cleanly across full window reveal)
-      this._target.x = nx * 0.46;
-      this._target.y = ny * 0.24;
+      // Same Z_0-relative units as FaceTracker (stays cleanly inside unwarped splat cone)
+      this._target.x = nx * 0.30;
+      this._target.y = ny * 0.16;
     };
     this._onLeave = () => {
       this._target.x = 0;

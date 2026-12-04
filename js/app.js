@@ -7,15 +7,15 @@
 // ---------------------------------------------------------------------------
 import * as THREE from 'three';
 import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
-import { ARTIST, WORKS } from './gallery-data.js?v=7';
-import { FaceTracker, PointerTracker, TiltTracker } from './tracking.js?v=7';
+import { ARTIST, WORKS } from './gallery-data.js?v=10';
+import { FaceTracker, PointerTracker, TiltTracker } from './tracking.js?v=10';
 
 // ---- Constants ------------------------------------------------------------
 // Canonical room coordinate frame behind the z = 0 glass plane.
-// Individual monitors, resized browser windows, ultrawides, and portrait or
-// landscape phones dynamically cut an appropriately proportioned glass window
-// into z = 0 with guaranteed splat-cone margins for off-axis parallax.
-const REF_OVERSCAN = 1.72;
+// REF_OVERSCAN = 1.38 keeps full room architecture crisp and well-proportioned
+// while reserving clean peripheral 3D splats inside ml-sharp's distortion-free
+// view-synthesis cone (preventing edge warping/tearing at steep angles).
+const REF_OVERSCAN = 1.38;
 const NEAR = 0.04;
 const FAR = 80;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -83,6 +83,32 @@ const fillLight = new THREE.DirectionalLight(0xffffff, 0.35);
 fillLight.position.set(0, 0.4, 2.5);
 scene.add(fillLight);
 
+// Lightweight procedural gallery-room PMREM environment so brushed brass, silver,
+// titanium, and gilded frame accents catch genuine soft architectural highlights.
+function makeStudioEnvMap() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x2e3136);
+  const addPanel = (color, pos, scale, rot = [0, 0, 0]) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(scale[0], scale[1]),
+      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+    );
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    envScene.add(m);
+  };
+  addPanel(0xfffbf4, [0, 6, 0], [10, 10], [Math.PI / 2, 0, 0]);       // soft bright ceiling
+  addPanel(0xfff2dc, [7, 2.2, 2], [6, 5], [0, -Math.PI / 2, 0]);     // warm right window
+  addPanel(0xdcebff, [-7, 2.2, 2], [6, 5], [0, Math.PI / 2, 0]);     // cool left window
+  addPanel(0xbeb8ae, [0, 1, 7], [10, 6], [0, Math.PI, 0]);           // soft front fill bounce
+  addPanel(0x52493f, [0, -5, 0], [12, 12], [-Math.PI / 2, 0, 0]);    // warm floor bounce
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
+}
+scene.environment = makeStudioEnvMap();
+
 // ---- Textures & procedural subtle linen/panel bump ------------------------
 const loader = new THREE.TextureLoader();
 function loadTexture(url) {
@@ -127,6 +153,194 @@ function makeSurfaceBump() {
   return tex;
 }
 const surfaceBump = makeSurfaceBump();
+
+// Procedural tileable longitudinal wood grain (runs along U) for bespoke wood frames
+function makeWoodGrainTextures() {
+  const w = 256, h = 128;
+  const albedo = new Uint8Array(w * h * 4);
+  const bump = new Uint8Array(w * h * 4);
+  let seed = 4219;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const rowBias = new Float32Array(h);
+  for (let y = 0; y < h; y++) rowBias[y] = (rand() - 0.5) * 0.16;
+
+  for (let y = 0; y < h; y++) {
+    const ny = y / h;
+    for (let x = 0; x < w; x++) {
+      const nx = x / w;
+      const wave = Math.sin(ny * Math.PI * 16 + Math.sin(nx * Math.PI * 2) * 1.4) * 0.5 + 0.5;
+      const fine = Math.sin(ny * Math.PI * 52 + Math.cos(nx * Math.PI * 4) * 0.6) * 0.5 + 0.5;
+      const pores = rand() < 0.03 ? -0.18 : (rand() - 0.5) * 0.05;
+      const tone = clamp(0.84 + (wave * 0.18 + fine * 0.08 + rowBias[y] + pores), 0.55, 1.0);
+      const bVal = clamp(0.5 + (wave - 0.5) * 0.45 + (fine - 0.5) * 0.25 + pores, 0, 1);
+      const i = (y * w + x) * 4;
+      const c = Math.round(tone * 255);
+      const b = Math.round(bVal * 255);
+      albedo[i] = albedo[i + 1] = albedo[i + 2] = c;
+      albedo[i + 3] = 255;
+      bump[i] = bump[i + 1] = bump[i + 2] = b;
+      bump[i + 3] = 255;
+    }
+  }
+  const map = new THREE.DataTexture(albedo, w, h, THREE.RGBAFormat);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.needsUpdate = true;
+
+  const bumpMap = new THREE.DataTexture(bump, w, h, THREE.RGBAFormat);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.needsUpdate = true;
+  return { map, bumpMap };
+}
+const woodTex = makeWoodGrainTextures();
+
+// Procedural fine directional brushed-metal texture (runs along U)
+function makeBrushedMetalBump() {
+  const w = 256, h = 64;
+  const data = new Uint8Array(w * h * 4);
+  let seed = 8821;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let y = 0; y < h; y++) {
+    const streak = rand() * 0.55 + 0.22;
+    for (let x = 0; x < w; x++) {
+      const v = clamp(streak + (rand() - 0.5) * 0.14 + Math.sin((x / w) * Math.PI * 4) * 0.04, 0, 1);
+      const c = Math.round(v * 255);
+      const i = (y * w + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = c;
+      data[i + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+const metalBump = makeBrushedMetalBump();
+
+// Build a true 45-degree mitered 3D rectangular frame tier with optional beveled
+// front face (zInnerFront can differ from zOuterFront) and grain-aligned UVs
+// running lengthwise along every rail (horizontal top/bottom, vertical left/right).
+function makeMiteredRingGeometry(outerW, outerH, innerW, innerH, zBack, zOuterFront, zInnerFront = zOuterFront) {
+  const ow = outerW / 2, oh = outerH / 2;
+  const iw = innerW / 2, ih = innerH / 2;
+  const pos = [];
+  const uvs = [];
+  const uvScale = 2.6 / Math.max(outerW, outerH, 0.1);
+
+  const pushQuad = (a, b, c, d, uLen, vLen) => {
+    // Two CCW triangles: (a, b, c) and (a, c, d)
+    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    uvs.push(0, 0, uLen, 0, uLen, vLen, 0, 0, uLen, vLen, 0, vLen);
+  };
+
+  // Corners: 0=BL, 1=BR, 2=TR, 3=TL
+  const of = [
+    [-ow, -oh, zOuterFront],
+    [+ow, -oh, zOuterFront],
+    [+ow, +oh, zOuterFront],
+    [-ow, +oh, zOuterFront],
+  ];
+  const ob = [
+    [-ow, -oh, zBack],
+    [+ow, -oh, zBack],
+    [+ow, +oh, zBack],
+    [-ow, +oh, zBack],
+  ];
+  const inf = [
+    [-iw, -ih, zInnerFront],
+    [+iw, -ih, zInnerFront],
+    [+iw, +ih, zInnerFront],
+    [-iw, +ih, zInnerFront],
+  ];
+  const inb = [
+    [-iw, -ih, zBack],
+    [+iw, -ih, zBack],
+    [+iw, +ih, zBack],
+    [-iw, +ih, zBack],
+  ];
+
+  const faceW = (ow - iw) * uvScale;
+  const faceH = (oh - ih) * uvScale;
+  const depthU = Math.abs(zOuterFront - zBack) * uvScale;
+  const lenH = outerW * uvScale;
+  const lenV = outerH * uvScale;
+
+  // Front mitered trapezoids (CCW facing +Z)
+  pushQuad(of[0], of[1], inf[1], inf[0], lenH, faceH); // bottom rail
+  pushQuad(of[1], of[2], inf[2], inf[1], lenV, faceW); // right rail
+  pushQuad(of[2], of[3], inf[3], inf[2], lenH, faceH); // top rail
+  pushQuad(of[3], of[0], inf[0], inf[3], lenV, faceW); // left rail
+
+  // Outer perimeter faces (CCW facing outward)
+  pushQuad(ob[0], ob[1], of[1], of[0], lenH, depthU); // bottom outer
+  pushQuad(ob[1], ob[2], of[2], of[1], lenV, depthU); // right outer
+  pushQuad(ob[2], ob[3], of[3], of[2], lenH, depthU); // top outer
+  pushQuad(ob[3], ob[0], of[0], of[3], lenV, depthU); // left outer
+
+  // Inner rabbet/cove faces (CCW facing inward toward painting)
+  pushQuad(inf[0], inf[1], inb[1], inb[0], lenH, depthU); // bottom inner
+  pushQuad(inf[1], inf[2], inb[2], inb[1], lenV, depthU); // right inner
+  pushQuad(inf[2], inf[3], inb[3], inb[2], lenH, depthU); // top inner
+  pushQuad(inf[3], inf[0], inb[0], inb[3], lenV, depthU); // left inner
+
+  // Back faces (CCW facing -Z)
+  pushQuad(inb[0], inb[1], ob[1], ob[0], lenH, faceH);
+  pushQuad(inb[1], inb[2], ob[2], ob[1], lenV, faceW);
+  pushQuad(inb[2], inb[3], ob[3], ob[2], lenH, faceH);
+  pushQuad(inb[3], inb[0], ob[0], ob[3], lenV, faceW);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeFrameMaterial(color, kind = 'wood', roughness, metalness) {
+  if (kind === 'wood') {
+    return new THREE.MeshStandardMaterial({
+      color,
+      map: woodTex.map,
+      bumpMap: woodTex.bumpMap,
+      bumpScale: 0.0022,
+      roughness: roughness ?? 0.56,
+      metalness: metalness ?? 0.04,
+      envMapIntensity: 0.28,
+    });
+  }
+  if (kind === 'metal') {
+    return new THREE.MeshStandardMaterial({
+      color,
+      bumpMap: metalBump,
+      bumpScale: 0.0014,
+      roughness: roughness ?? 0.30,
+      metalness: metalness ?? 0.78,
+      envMapIntensity: 1.05,
+    });
+  }
+  if (kind === 'linen') {
+    return new THREE.MeshStandardMaterial({
+      color,
+      bumpMap: surfaceBump,
+      bumpScale: 0.0020,
+      roughness: roughness ?? 0.88,
+      metalness: metalness ?? 0.0,
+      envMapIntensity: 0.15,
+    });
+  }
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: roughness ?? 0.64,
+    metalness: metalness ?? 0.06,
+    envMapIntensity: 0.2,
+  });
+}
 
 // Soft wall / floor contact shadow that blends cleanly on top of the splat backdrop
 // while depth-testing behind the opaque 3D painting mesh.
@@ -254,25 +468,29 @@ class Room {
 
     // Enforce guaranteed peripheral splat-cone margins AND keep the glass bottom
     // strictly above the room's 3D floor plane at z = 0 so tall portrait screens
-    // never look beneath the floor at the near clipping plane.
+    // never look beneath the floor.
     const coneSlopeH = this.coneHalfW / this.refEyeDist;
     const coneSlopeV = this.coneHalfH / this.refEyeDist;
-    const floorCapH = Math.abs(this.bounds.floorY) * 2 * 0.88;
+    const floorCapH = Math.abs(this.bounds.floorY) * 2 * 0.92;
     const safe = Math.min(
       1,
-      (this.coneHalfW * 2 * 0.76) / w,
-      (this.coneHalfH * 2 * 0.76) / h,
+      (this.coneHalfW * 2 * 0.80) / w,
+      (this.coneHalfH * 2 * 0.80) / h,
       floorCapH / h,
-      (coneSlopeH * d0 * 2 * 0.82) / w,
-      (coneSlopeV * d0 * 2 * 0.82) / h
+      (coneSlopeH * d0 * 2 * 0.84) / w,
+      (coneSlopeV * d0 * 2 * 0.84) / h
     );
     w *= safe;
     h *= safe;
 
-    // Exact maximum safe eye travel guaranteed inside the splat cone down to zBack
-    const mult = 1 + d0 / Math.max(Math.abs(this.bounds.zBack), 0.6);
-    const maxX = clamp((this.coneHalfW - w / 2) * mult * 0.88, 0.35, 0.92);
-    const maxY = clamp((this.coneHalfH - h / 2) * mult * 0.88, 0.16, 0.72);
+    // Keep lateral/vertical eye travel strictly within the single-image 3DGS
+    // distortion-free envelope so room edges, furniture, and walls stay crisp
+    // with zero disocclusion tearing or warped Gaussian stretching.
+    const mult = 1 + d0 / Math.max(Math.abs(this.bounds.zBack), 0.8);
+    const coneMaxX = (this.coneHalfW - w / 2) * mult * 0.72;
+    const coneMaxY = (this.coneHalfH - h / 2) * mult * 0.72;
+    const maxX = clamp(coneMaxX, 0.20, isPortrait ? 0.44 : 0.34);
+    const maxY = clamp(coneMaxY, 0.12, 0.20);
 
     return { l: -w / 2, r: w / 2, b: -h / 2, t: h / 2, w, h, d0, maxX, maxY, isPortrait };
   }
@@ -398,15 +616,15 @@ class Room {
     const py = wallHigh > wallLow ? clamp(eyeLineY, wallLow, wallHigh) : (wallLow + wallHigh) * 0.5;
     this.painting = { x: px, y: py, z: zp, w: pw, h: ph };
 
-    // Real 3D oil-on-wood panel thickness + dark floater frame with subtle shadow gap
-    const panelDepth = 0.022 * (dist / 2.2);
-    const frameRim = 0.011 * long;
-    const gap = 0.005 * long;
-    const frameDepth = panelDepth * 1.45;
-    const frameColor = this.work.room.frame?.color ?? 0x25211e;
+    // Real 3D oil-on-wood panel thickness + bespoke gallery frame matched to the work
+    const panelDepth = 0.020 * (dist / 2.2);
+    const fCfg = this.work.room.frame || { style: 'floater-wood', color: 0x2c2621, material: 'wood' };
+    const style = fCfg.style || 'floater-wood';
+    const baseRim = 0.015 * long * (fCfg.widthScale ?? 1.0);
+    const frameDepth = panelDepth * 1.6 * (fCfg.depthScale ?? 1.0);
 
     const sideMat = new THREE.MeshStandardMaterial({
-      color: 0x3b3129,
+      color: fCfg.panelEdge ?? 0x3b3129,
       roughness: 0.72,
       metalness: 0.04,
       bumpMap: surfaceBump,
@@ -414,12 +632,13 @@ class Room {
     });
     const artMat = new THREE.MeshStandardMaterial({
       map: this.paintTex,
-      roughness: 0.58,
+      roughness: 0.56,
       metalness: 0.02,
       bumpMap: surfaceBump,
       bumpScale: 0.0012,
+      envMapIntensity: 0.14,
     });
-    const backMat = new THREE.MeshStandardMaterial({ color: 0x1c1815, roughness: 0.85, metalness: 0.02 });
+    const backMat = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.85, metalness: 0.02 });
 
     // Multi-material box: +x, -x, +y, -y, +z (front painting), -z (finished reverse)
     const panel = new THREE.Mesh(
@@ -429,32 +648,130 @@ class Room {
     panel.position.set(px, py, zp);
     hang.add(panel);
 
-    // Floater frame recessed slightly behind the front face of the wood panel
-    const frameMat = new THREE.MeshStandardMaterial({
-      color: frameColor,
-      roughness: 0.55,
-      metalness: 0.08,
-    });
-    const fw = pw + (gap + frameRim) * 2;
-    const fh = ph + (gap + frameRim) * 2;
-    const fz = zp - panelDepth * 0.45;
+    const outerMat = makeFrameMaterial(fCfg.color ?? 0x25211e, fCfg.material ?? 'wood', fCfg.roughness, fCfg.metalness);
+    const innerMat = fCfg.inner != null
+      ? makeFrameMaterial(fCfg.inner, fCfg.innerMaterial ?? 'metal', fCfg.innerRoughness, fCfg.innerMetalness)
+      : null;
+    const recessMat = makeFrameMaterial(fCfg.recess ?? 0x171412, 'matte', 0.88, 0.02);
 
-    const backPlate = new THREE.Mesh(
-      new THREE.BoxGeometry(fw - frameRim * 0.4, fh - frameRim * 0.4, panelDepth * 0.5),
-      frameMat
-    );
-    backPlate.position.set(px, py, fz - frameDepth * 0.25);
-    hang.add(backPlate);
+    const zFrontArt = zp + panelDepth * 0.5;
+    const zBackFrame = zp - frameDepth * 0.72;
+    let fw = pw;
+    let fh = ph;
+    const fz = (zFrontArt + zBackFrame) * 0.5;
 
-    const railTop = new THREE.Mesh(new THREE.BoxGeometry(fw, frameRim, frameDepth), frameMat);
-    railTop.position.set(px, py + fh / 2 - frameRim / 2, fz);
-    const railBot = new THREE.Mesh(new THREE.BoxGeometry(fw, frameRim, frameDepth), frameMat);
-    railBot.position.set(px, py - fh / 2 + frameRim / 2, fz);
-    const railL = new THREE.Mesh(new THREE.BoxGeometry(frameRim, fh - frameRim * 2, frameDepth), frameMat);
-    railL.position.set(px - fw / 2 + frameRim / 2, py, fz);
-    const railR = new THREE.Mesh(new THREE.BoxGeometry(frameRim, fh - frameRim * 2, frameDepth), frameMat);
-    railR.position.set(px + fw / 2 - frameRim / 2, py, fz);
-    hang.add(railTop, railBot, railL, railR);
+    if (style === 'floater-wood' || style === 'floater-metal') {
+      // Gallery L-profile floater: proud outer rim with deep dark shadow gap around panel
+      const gap = (fCfg.gap ?? 0.0085) * long;
+      const rim = baseRim * 0.92;
+      const innerW = pw + gap * 2;
+      const innerH = ph + gap * 2;
+      fw = innerW + rim * 2;
+      fh = innerH + rim * 2;
+
+      const backPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(fw - rim * 0.5, fh - rim * 0.5, panelDepth * 0.45),
+        recessMat
+      );
+      backPlate.position.set(px, py, zBackFrame + panelDepth * 0.22);
+      hang.add(backPlate);
+
+      const outerRing = new THREE.Mesh(
+        makeMiteredRingGeometry(fw, fh, innerW, innerH, zBackFrame, zFrontArt + panelDepth * 0.14, zFrontArt + panelDepth * 0.02),
+        outerMat
+      );
+      outerRing.position.set(px, py, 0);
+      hang.add(outerRing);
+
+      if (innerMat) {
+        const accentW = innerW + rim * 0.28;
+        const accentH = innerH + rim * 0.28;
+        const accentRing = new THREE.Mesh(
+          makeMiteredRingGeometry(accentW, accentH, innerW, innerH, zFrontArt - panelDepth * 0.2, zFrontArt + panelDepth * 0.06, zFrontArt + panelDepth * 0.01),
+          innerMat
+        );
+        accentRing.position.set(px, py, 0);
+        hang.add(accentRing);
+      }
+    } else if (style === 'gilt-slip' || style === 'gilt-box' || style === 'slim-metal') {
+      // Deep gallery box casing stepping down into a recessed metallic/coved inner slip
+      const slipW = baseRim * (style === 'slim-metal' ? 0.52 : 0.48);
+      const outerRim = baseRim * (style === 'slim-metal' ? 0.62 : 1.08);
+      const rabbetW = pw - 0.002 * long;
+      const rabbetH = ph - 0.002 * long;
+      const midW = rabbetW + slipW * 2;
+      const midH = rabbetH + slipW * 2;
+      fw = midW + outerRim * 2;
+      fh = midH + outerRim * 2;
+
+      const backPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(fw - outerRim * 0.4, fh - outerRim * 0.4, panelDepth * 0.4),
+        recessMat
+      );
+      backPlate.position.set(px, py, zBackFrame + panelDepth * 0.2);
+      hang.add(backPlate);
+
+      const outerCasing = new THREE.Mesh(
+        makeMiteredRingGeometry(fw, fh, midW, midH, zBackFrame, zFrontArt + panelDepth * 0.52, zFrontArt + panelDepth * 0.34),
+        outerMat
+      );
+      outerCasing.position.set(px, py, 0);
+      hang.add(outerCasing);
+
+      const slipRing = new THREE.Mesh(
+        makeMiteredRingGeometry(midW + 0.001, midH + 0.001, rabbetW, rabbetH, zFrontArt - panelDepth * 0.15, zFrontArt + panelDepth * 0.28, zFrontArt + panelDepth * 0.06),
+        innerMat || recessMat
+      );
+      slipRing.position.set(px, py, 0);
+      hang.add(slipRing);
+    } else {
+      // Stepped & beveled museum wooden moulding (stepped-walnut / beveled-wood / stepped-oak)
+      // with recessed metallic fillet or woven linen inner liner hugging the painting
+      const linerRim = baseRim * (fCfg.innerMaterial === 'linen' ? 0.85 : 0.34);
+      const stepRim = baseRim * 0.68;
+      const outerRim = baseRim * 0.92;
+      const rabbetW = pw - 0.002 * long;
+      const rabbetH = ph - 0.002 * long;
+      const linerOuterW = rabbetW + linerRim * 2;
+      const linerOuterH = rabbetH + linerRim * 2;
+      const stepOuterW = linerOuterW + stepRim * 2;
+      const stepOuterH = linerOuterH + stepRim * 2;
+      fw = stepOuterW + outerRim * 2;
+      fh = stepOuterH + outerRim * 2;
+
+      const backPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(fw - outerRim * 0.4, fh - outerRim * 0.4, panelDepth * 0.4),
+        recessMat
+      );
+      backPlate.position.set(px, py, zBackFrame + panelDepth * 0.2);
+      hang.add(backPlate);
+
+      // Tall outer wood moulding with subtle outward-to-inward bevel
+      const outerTier = new THREE.Mesh(
+        makeMiteredRingGeometry(fw, fh, stepOuterW, stepOuterH, zBackFrame, zFrontArt + panelDepth * 0.65, zFrontArt + panelDepth * 0.48),
+        outerMat
+      );
+      outerTier.position.set(px, py, 0);
+      hang.add(outerTier);
+
+      // Middle stepped wooden cove sloping toward the artwork
+      const midTier = new THREE.Mesh(
+        makeMiteredRingGeometry(stepOuterW + 0.001, stepOuterH + 0.001, linerOuterW, linerOuterH, zBackFrame + panelDepth * 0.2, zFrontArt + panelDepth * 0.38, zFrontArt + panelDepth * 0.18),
+        outerMat
+      );
+      midTier.position.set(px, py, 0);
+      hang.add(midTier);
+
+      // Inner brass/gold fillet or woven linen liner
+      if (innerMat) {
+        const innerTier = new THREE.Mesh(
+          makeMiteredRingGeometry(linerOuterW + 0.001, linerOuterH + 0.001, rabbetW, rabbetH, zFrontArt - panelDepth * 0.1, zFrontArt + panelDepth * 0.16, zFrontArt + panelDepth * 0.05),
+          innerMat
+        );
+        innerTier.position.set(px, py, 0);
+        hang.add(innerTier);
+      }
+    }
 
     if (suspended) {
       const topEdge = py + fh / 2;
@@ -477,15 +794,15 @@ class Room {
       sh.renderOrder = 10;
       hang.add(sh);
     } else {
-      // Directional offset contact shadow on the back wall matching the room's key light
+      // Grounded directional shadow offset matched to the room's key light
       const ldir = this.work.room.light?.dir || [-1, 1, 1];
       const offX = -Math.sign(ldir[0] || 1) * 0.014 * (dist / 2.2);
       const offY = -0.016 * (dist / 2.2);
       const sh = new THREE.Mesh(
-        new THREE.PlaneGeometry(fw + 0.10 * (dist / 2.2), fh + 0.10 * (dist / 2.2)),
-        makeShadowMaterial(0.46, 0.52)
+        new THREE.PlaneGeometry(fw + 0.11 * (dist / 2.2), fh + 0.11 * (dist / 2.2)),
+        makeShadowMaterial(0.44, 0.52)
       );
-      sh.position.set(px + offX, py + offY, zp - panelDepth * 0.55 - 0.012);
+      sh.position.set(px + offX, py + offY, zBackFrame - 0.012);
       sh.renderOrder = 10;
       hang.add(sh);
     }
@@ -509,6 +826,7 @@ function applyRoomLight(room) {
 const video = $('cam');
 const statusBtn = $('status');
 const statusText = statusBtn.querySelector('.status-text');
+const mirrorBtn = $('mirror');
 let face = null;
 const pointer = new PointerTracker();
 let tilt = null;
@@ -520,6 +838,7 @@ function setStatus(kind, label) {
   statusBtn.classList.toggle('on', kind === 'on');
   statusBtn.classList.toggle('busy', kind === 'busy');
   statusText.textContent = label;
+  if (mirrorBtn) mirrorBtn.hidden = mode !== 'face' && !cameraStarting;
 }
 
 async function startFace() {
@@ -566,6 +885,7 @@ function stopFace() {
   }
   mode = 'pointer';
   setStatus('off', 'Cursor');
+  if (mirrorBtn) mirrorBtn.hidden = true;
 }
 
 async function startTilt() {
@@ -831,6 +1151,11 @@ function recenter() {
   hint('Look straight ahead · hold still briefly to center');
 }
 $('recenter').addEventListener('click', recenter);
+mirrorBtn?.addEventListener('click', () => {
+  if (!face) return;
+  const m = face.toggleMirror();
+  hint(`Camera mirror: ${m ? 'standard' : 'flipped'}`, 2600);
+});
 window.addEventListener('pagehide', () => {
   stopFace();
   tilt?.stop();
@@ -941,19 +1266,18 @@ function frame(now) {
     const pose = currentPose(dt);
     const strength = reducedMotion.matches ? 0.35 : 1;
     if (pose) {
-      // pose.x, pose.y are ΔX/Z_0 and ΔY/Z_0 -> multiplying by d0 maps physical
-      // movement cleanly onto the current device's z = 0 window aperture.
+      // Keep virtual eye Z locked at neutral viewing distance d0 so leaning closer
+      // or further NEVER resizes/zooms the image on screen like a camera lens.
+      // FaceTracker still uses live 3D depth internally to keep X/Y drift-free.
       eyeTarget.set(
         clamp(pose.x * d0 * strength, -win.maxX, win.maxX),
         clamp(pose.y * d0 * strength, -win.maxY, win.maxY),
-        clamp(d0 * (1 + (pose.z - 1) * strength), d0 * 0.58, d0 * 1.7)
+        d0
       );
     } else {
       eyeTarget.set(0, 0, d0);
     }
-    // Bridge asynchronous 15–30 Hz webcam updates smoothly onto 60–144 Hz display
-    // refresh, keeping Z strictly in phase with X/Y (no delayed after-zoom).
-    const k = 1 - Math.exp(-dt * 12);
+    const k = 1 - Math.exp(-dt * 14);
     eye.lerp(eyeTarget, k);
     if (eye.distanceToSquared(eyeTarget) < 1e-10) eye.copy(eyeTarget);
   }
@@ -961,21 +1285,19 @@ function frame(now) {
   const ez = Math.max(eye.z, 0.25);
   camera.position.set(eye.x, eye.y, ez);
   camera.rotation.set(0, 0, 0);
-  camera.near = ez;
+  camera.near = NEAR;
   camera.far = FAR;
   camera.updateMatrixWorld();
 
-  // Kooima off-axis frustum with near plane locked strictly to the screen glass
-  // at z = 0 (near === ez -> scale factor s = near / ez = 1.0). Anything in
-  // front of the glass (z > 0) is cleanly clipped and foreground surfaces start
-  // flush behind the glass so leaning in/out widens the window rather than
-  // resizing a distant flat image.
+  // Kooima off-axis frustum anchored strictly to the screen glass at z = 0
+  // with full near-plane clearance (NEAR = 0.04) so foreground splats never slice.
+  const s = NEAR / ez;
   camera.projectionMatrix.makePerspective(
-    win.l - eye.x,
-    win.r - eye.x,
-    win.t - eye.y,
-    win.b - eye.y,
-    ez,
+    (win.l - eye.x) * s,
+    (win.r - eye.x) * s,
+    (win.t - eye.y) * s,
+    (win.b - eye.y) * s,
+    NEAR,
     FAR
   );
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=8" />
+  <link rel="stylesheet" href="css/style.css?v=9" />
   <script type="importmap">
     {
       "imports": {
@@ -54,7 +54,10 @@
     </div>
     <ol class="dots" id="dots" aria-label="Rooms"></ol>
     <div class="tracking-controls">
-    <button class="recenter" id="recenter" title="Center the view (R)">Recenter</button>
+    <div class="tracking-actions">
+      <button class="recenter" id="mirror" title="Flip camera horizontal direction (M)" hidden>Flip</button>
+      <button class="recenter" id="recenter" title="Center the view (R)">Recenter</button>
+    </div>
     <button class="status" id="status" title="Toggle head tracking" aria-live="polite">
       <span class="dot"></span><span class="status-text">Cursor</span>
     </button>
@@ -93,6 +96,6 @@
 
   <video id="cam" class="cam-feed" playsinline muted autoplay aria-hidden="true"></video>
 
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

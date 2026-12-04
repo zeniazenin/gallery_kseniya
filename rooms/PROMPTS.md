@@ -34,7 +34,7 @@ A dark, hushed, chapel-like room: walls of deep teal-blue and prussian-blue plas
 
 ## Room 3 — Red Dress (Galper3)
 
-A classical Parisian apartment salon: grey-green painted wood wainscot panelling with simple mouldings on all walls, pale warm plaster above, herringbone oak parquet floor, a large worn antique Persian rug in madder red, navy and cream covering the center of the floor. Sharp afternoon sunlight from a tall unseen window on the right casts bright skewed parallelograms of light across the rug and floor. A single Louis XV style armchair in warm honey wood with faded red upholstery stands against the left wall. Colour palette: dove grey, oyster white, warm oak, madder red, navy. Painterly realism. (Back wall: only plain panelling.)
+A bright, airy sunlit townhouse parlor designed around the painting's palette: pale cool alabaster-grey plaster walls above low cool dove-grey / silver-sage painted wood wainscoting, warm honey-walnut floorboards, and a bright worn antique ivory-cream Persian rug patterned with cobalt blue, navy, sage green, and subtle coral-red floral borders covering the center of the floor. Crisp warm afternoon sunlight pours from tall French windows along the right wall, casting sharp parallelograms of light across the floorboards and lower left wall. A single sleek warm honey-walnut open-armchair stands against the left wall. Clean uninterrupted plaster back wall above the low wainscoting. Colour palette: bright ivory, cool dove-grey, warm honey walnut, cobalt navy, coral red. Painterly architectural realism.
 
 ## Room 4 — Evening, Across the Water (Galper4)
 
