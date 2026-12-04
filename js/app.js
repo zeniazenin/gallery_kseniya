@@ -7,8 +7,8 @@
 // ---------------------------------------------------------------------------
 import * as THREE from 'three';
 import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
-import { ARTIST, WORKS } from './gallery-data.js?v=10';
-import { FaceTracker, PointerTracker, TiltTracker } from './tracking.js?v=10';
+import { ARTIST, WORKS } from './gallery-data.js?v=12';
+import { FaceTracker, PointerTracker, TiltTracker } from './tracking.js?v=12';
 
 // ---- Constants ------------------------------------------------------------
 // Canonical room coordinate frame behind the z = 0 glass plane.
@@ -17,7 +17,7 @@ import { FaceTracker, PointerTracker, TiltTracker } from './tracking.js?v=10';
 // view-synthesis cone (preventing edge warping/tearing at steep angles).
 const REF_OVERSCAN = 1.38;
 const NEAR = 0.04;
-const FAR = 80;
+const FAR = 600;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const coarsePointer = matchMedia('(hover: none) and (pointer: coarse)');
 

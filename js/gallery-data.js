@@ -96,7 +96,7 @@ export const WORKS = [
     medium: 'Oil on wood',
     image: 'Paintings/Galper4.jpg',
     room: {
-      splat: 'rooms/room4.spz',
+      splat: 'rooms/room4.spz?v=2',
       image: 'rooms/room4.jpg',
       width: 1376,
       height: 768,
@@ -142,7 +142,7 @@ export const WORKS = [
     medium: 'Oil on wood',
     image: 'Paintings/Galper6.jpg',
     room: {
-      splat: 'rooms/room6.spz',
+      splat: 'rooms/room6.spz?v=2',
       image: 'rooms/room6.jpg',
       width: 1376,
       height: 768,
