@@ -1,15 +1,16 @@
 # Kseniya Galper — Paintings
 
-A showcase site: eight paintings, each hanging in its own 3D room. The screen
-behaves like a window — with the camera on, the viewer's head position drives
-the perspective, so leaning left reveals the right wall, moving closer widens
-the view, and each artwork is either mounted to its wall or suspended within the room.
-All text sits flat on the screen, over the room.
+A showcase site: eight paintings, each hanging in its own **3D Gaussian Splat**
+room rendered in Three.js via **SparkJS**. The screen behaves like a physical
+window — with the camera on, on-device 3D eye-position tracking drives a
+physically scaled off-axis projection so leaning left, right, up, down, or
+closer reveals true depth parallax and occlusion around the architecture and
+artwork. All text sits flat on the front glass over the room.
 
 ## Run it
 
-The site is static, but it must be served over HTTP (ES modules and the camera
-do not work from `file://`). Any of these works from this folder:
+The site is static, but it must be served over HTTP (ES modules, WebWorkers,
+and the camera do not work from `file://`). Any of these works from this folder:
 
     serve.cmd                      (Windows — uses Python, falls back to Node)
     python -m http.server 8080
@@ -17,97 +18,93 @@ do not work from `file://`). Any of these works from this folder:
 
 Then open <http://localhost:8080>. Camera access needs `localhost` or HTTPS, so
 when you deploy, use a host with HTTPS (GitHub Pages, Netlify, Cloudflare
-Pages, Vercel — just upload this folder as-is; no build step).
+Pages, Vercel — deploy the `dist/` folder produced by `npm run build`).
 
 ## Controls
 
-| Input                       | Action                                   |
-|-----------------------------|------------------------------------------|
-| ← → / scroll / swipe        | previous / next room                     |
-| Click a dot, or the wordmark| jump to a room / back to the first       |
-| C                           | turn head tracking on or off             |
-| R                           | re-centre head tracking                  |
-| Esc                         | close the About panel                    |
-| `#3` in the URL             | deep link to room 3                      |
+| Input                        | Action                                   |
+|------------------------------|------------------------------------------|
+| ← → / scroll / swipe         | previous / next room                     |
+| Click a dot, or the wordmark | jump to a room / back to the first       |
+| C                            | turn head tracking on or off             |
+| R                            | re-centre head tracking                  |
+| M                            | flip webcam horizontal mirror            |
+| Esc                          | close the About panel                    |
+| `#3` in the URL              | deep link to room 3                      |
 
 Without the camera the view follows the cursor on desktop and the gyroscope on
 phones.
+
+## Architecture
+
+### 3D Gaussian Splat rooms (`SparkJS`)
+Each room interior (`rooms/room1.spz` – `rooms/room8.spz`) is a compressed 3D
+Gaussian Splat (SPZ v3) reconstructed from the architectural room renders in
+`rooms/originals/` via Apple's SHARP monocular view-synthesis model and
+transcoded with SparkJS.
+
+* `SparkRenderer` renders the active `SplatMesh` with WebGL2 depth-buffer
+  integration alongside real lit Three.js 3D meshes (`MeshStandardMaterial`)
+  for each oil-on-wood painting, recessed floater frame, suspension cables,
+  and grounded contact shadow.
+* Each room entry in `js/gallery-data.js` stores its measured metric geometry
+  (`fNorm`, `nearZ`, `backWallZ`, `floorY`, `ceilingY`, `wallBox`) and
+  room-matched directional/hemisphere lighting so the splat aligns cleanly
+  behind the screen plane (`z = 0`) with ~26% peripheral overscan and zero
+  black edge borders during parallax.
+* Neighbouring `.spz` payloads are prefetched in memory while active GPU
+  `SplatMesh` instances are bounded by an LRU cache (`MAX_ACTIVE_SPLATS = 3`).
+
+### Off-axis projection & head tracking (`MediaPipe FaceLandmarker`)
+* Uses vendored MediaPipe Tasks Vision with **FaceLandmarker** (478 3D face
+  landmarks, falling back to BlazeFace `FaceDetector` if unavailable), running
+  entirely on-device.
+* Tracks the midpoint of the iris centers (landmarks `468`, `473`) for sub-pixel
+  eye-position stability and computes depth from **3D yaw-invariant
+  inter-ocular distance** (eliminating fake zoom when turning your head).
+* Uses exact pinhole back-projection around the webcam optical center
+  `(0.5, 0.5)` with webcam aspect compensation before subtracting the
+  calibrated neutral position — eliminating phantom lateral/vertical drift
+  when leaning closer or farther, and producing exact 1:1 X/Y isotropy in
+  physical screen-width units.
+* Feeds a responsive single-stage One Euro filter directly into a Kooima
+  off-axis asymmetric frustum anchored at `z = 0`.
 
 ## Edit the content
 
 Everything editable lives in `js/gallery-data.js`:
 
 * `ARTIST` — name, statement (About panel), Instagram link.
-* `WORKS` — one entry per painting: `title`, `medium`, optional `year`,
-  the painting `image`, and the `room` block.
-
-  The titles are working titles I gave the pieces — replace them with the real
-  ones. Add `year: '2021'` or `size: '36 × 48 in'` and it shows under the title.
-
-To add a painting: drop the file in `Paintings/`, generate a room (see
-`rooms/PROMPTS.md`), add an entry. Order in the array is the order in the site.
-
-### Room geometry
-
-Each room picture is wrapped onto a real box (back wall, floor, ceiling, two
-side walls) by re-projecting it from the point it was "photographed" from.
-Two numbers in each `room` block tell the engine how:
-
-* `vp: [x, y]` — the vanishing point in the picture (fractions, y from the top).
-* `wall: [left, top, right, bottom]` — the back wall's rectangle in the picture.
-
-Those were measured by eye for the eight generated rooms. If you regenerate a
-room and the walls look bent at the corners when you move, nudge these.
-
-### Tuning the effect
-
-In `js/app.js`:
-
-* Per-work `display` in `js/gallery-data.js` chooses `wall` or `suspended`.
-  Suspended works have a `depth` fraction (0 = window, 1 = back wall) and all
-  works have a `scale`. The Veil, Evening, Headwind and Yellow hang on cables;
-  Blue Kimono, Red Dress, Signal and Green Sofa are wall-mounted.
-* `HFOV` (70) — the assumed field of view of the room pictures.
-* In `js/tracking.js`, `FaceTracker.gain` scales how far the view moves per
-  unit of head movement (x, y) — raise for a stronger effect.
+* `WORKS` — one entry per painting: `title`, `display` (`wall` or `suspended`
+  with `depth` and `scale`), `medium`, optional `year`/`size`, painting
+  `image`, and the `room` block (`splat`, measured bounds, `light`, `frame`).
 
 ## Files
 
-    index.html            page + text layer
+    index.html            page, import map + flat text layer
     css/style.css         typography and layout
-    js/app.js             3D rooms, projection, navigation
-    js/tracking.js        head tracking (camera / cursor / tilt)
-    js/gallery-data.js    content
+    js/app.js             SparkJS splat rooms, lit paintings, off-axis projection
+    js/tracking.js        FaceLandmarker / pointer / tilt head tracking
+    js/gallery-data.js    works, measured room metrics, per-room lighting
     Paintings/            the artwork
-    rooms/                generated interiors (+ originals, + prompts)
-    vendor/three          three.js r180 (local copy, no CDN)
-    vendor/mediapipe      MediaPipe Tasks Vision (face detector, runs on-device)
-    vendor/models         BlazeFace short-range model
+    rooms/                compressed 3DGS .spz rooms (+ jpg previews, originals, prompts)
+    vendor/three          three.js r180 + Pass.js addon (local copy, no CDN)
+    vendor/spark          @sparkjsdev/spark 2.4.0 (local copy, no CDN)
+    vendor/mediapipe      MediaPipe Tasks Vision WASM runtime
+    vendor/models         face_landmarker.task (+ blaze_face_short_range.tflite fallback)
 
 ## Privacy
 
-Face detection runs entirely in the browser with a local model. No frames are
-uploaded or stored; the video element is hidden and discarded when tracking is
-turned off.
+Face landmark detection runs entirely in the browser with local vendored models.
+No video frames are uploaded or stored; the video element is hidden and the
+camera stream is released when tracking is turned off.
 
-## Tracking behavior and verification
+## Verification & build
 
-The local BlazeFace model finds a face and its two eye keypoints. Their midpoint
-estimates viewer position; this is head/eye-position tracking, **not gaze tracking**.
-Distance is estimated from face width, so turning far sideways can affect depth.
-Camera tracking waits for at least 800 ms of stable samples and offers a Recenter
-button (or R). Lost faces ease back to neutral; camera failures release the stream.
-Motion is bounded to avoid stretching the photographed interiors. Reduced-motion
-preferences reduce parallax and remove room-transition animation.
-
-Run `npm test` for synthetic tests of calibration, motion direction and distance,
-face loss/recovery, multiple faces, camera failure/cancellation and cleanup,
-frame-rate-independent smoothing, and phone rotation. These tests do not replace
-a live camera check with a person in front of the deployed browser.
-
-## Sites deployment
-
-The Site identity is saved in `.openai/hosting.json`. `npm run build` copies runtime
-files into `dist/`, excluding original room PNGs and development documentation.
-Publication uses the Sites source workflow to push the exact source and package
-that static output. New publication is private to the owner by default.
+* `npm test` runs unit tests in `tests/tracking.test.mjs` covering calibration,
+  mirrored signs, pinhole lean-in drift elimination, yaw-invariant 3D IPD
+  depth, mirror toggling, legacy BlazeFace fallback, face loss/recovery,
+  multi-face locking, camera cleanup, pointer smoothing, and tilt orientation.
+* `tests/vision.html` verifies local WASM + `face_landmarker.task` inference
+  in the browser without requesting camera access.
+* `npm run build` prepares the deployable static output in `dist/`.

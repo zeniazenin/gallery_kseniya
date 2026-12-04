@@ -8,9 +8,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=2" />
+  <link rel="stylesheet" href="css/style.css?v=8" />
   <script type="importmap">
-    { "imports": { "three": "./vendor/three/three.module.min.js" } }
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/",
+        "@sparkjsdev/spark": "./vendor/spark/spark.module.min.js"
+      }
+    }
   </script>
 </head>
 <body>
@@ -79,14 +85,14 @@
       <h2 class="display sm" id="about-title">Kseniya Galper</h2>
       <div class="about-text" id="about-text"></div>
       <p class="eyebrow" style="margin-top:3rem">How this works</p>
-      <p class="about-body">The rooms are three-dimensional. If you allowed the camera, your head position is read from the video feed (on this device only) and the view is re-projected so the screen behaves like a window. Without the camera, move the cursor, or tilt your phone.</p>
-      <p class="about-body">Tracking follows the midpoint between your eyes, not where you are looking. Hold still to calibrate, then lean gently left or right. Use Recenter whenever you change seats. Some paintings are wall-mounted; others hang on fine cables within the room.</p>
-      <p class="about-body keys"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> change rooms &nbsp;·&nbsp; <kbd>C</kbd> toggle camera &nbsp;·&nbsp; <kbd>Esc</kbd> close</p>
+      <p class="about-body">The rooms are rendered as volumetric 3D Gaussian splats behind the screen. When camera tracking is active, on-device 3D eye-position tracking drives a physical off-axis window projection so leaning left, right, up, down, or closer reveals real parallax around the room and artwork. Without the camera, move the cursor or tilt your phone.</p>
+      <p class="about-body">Tracking follows the 3D midpoint and spacing of your eyes, not gaze direction. Hold still briefly to calibrate, then move naturally. Use Recenter whenever you change seats, or press M if your webcam feed is pre-mirrored.</p>
+      <p class="about-body keys"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> change rooms &nbsp;·&nbsp; <kbd>C</kbd> toggle camera &nbsp;·&nbsp; <kbd>R</kbd> recenter &nbsp;·&nbsp; <kbd>M</kbd> flip mirror &nbsp;·&nbsp; <kbd>Esc</kbd> close</p>
     </div>
   </section>
 
-  <video id="cam" playsinline muted autoplay hidden></video>
+  <video id="cam" class="cam-feed" playsinline muted autoplay aria-hidden="true"></video>
 
-  <script type="module" src="js/app.js?v=2"></script>
+  <script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

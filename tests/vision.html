@@ -1,24 +1,30 @@
 <!doctype html><meta charset="utf-8"><title>Local vision runtime check</title>
 <h1>Local vision runtime check</h1>
 <p>This uses an existing painting, without requesting camera access.</p>
-<button id="run">Test bundled model</button><pre id="result">Ready</pre>
+<button id="run">Test bundled FaceLandmarker model</button><pre id="result">Ready</pre>
 <img id="fixture" src="../Paintings/Galper2.jpg" width="240" alt="Painting test fixture">
 <script type="module">
-import { FilesetResolver, FaceDetector } from '../vendor/mediapipe/vision_bundle.mjs';
+import { FilesetResolver, FaceLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
 document.querySelector('#run').onclick = async () => {
   const result = document.querySelector('#result');
-  result.textContent = 'Loading bundled WASM and model…';
-  let detector;
+  result.textContent = 'Loading bundled WASM and FaceLandmarker model…';
+  let landmarker;
   try {
     await document.querySelector('#fixture').decode();
     const vision = await FilesetResolver.forVisionTasks('../vendor/mediapipe/wasm');
-    detector = await FaceDetector.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: '../vendor/models/blaze_face_short_range.tflite', delegate: 'CPU' },
-      runningMode: 'IMAGE', minDetectionConfidence: 0.5,
+    landmarker = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: '../vendor/models/face_landmarker.task', delegate: 'CPU' },
+      runningMode: 'IMAGE',
+      numFaces: 1,
     });
-    const found = detector.detect(document.querySelector('#fixture'));
-    result.textContent = `PASS: bundled model completed inference. Detections: ${found.detections.length}. Camera motion remains a separate live check.`;
-  } catch (error) { result.textContent = `FAIL: ${error.message}`; }
-  finally { detector?.close(); }
+    const found = landmarker.detect(document.querySelector('#fixture'));
+    const count = found.faceLandmarks?.length || 0;
+    const pts = count ? found.faceLandmarks[0].length : 0;
+    result.textContent = `PASS: bundled FaceLandmarker completed inference. Faces: ${count} (${pts} landmarks).`;
+  } catch (error) {
+    result.textContent = `FAIL: ${error.message}`;
+  } finally {
+    landmarker?.close();
+  }
 };
 </script>

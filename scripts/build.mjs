@@ -11,6 +11,6 @@ for (const dir of ['js', 'css', 'Paintings', 'vendor']) {
 }
 await mkdir(resolve(dist, 'rooms'), { recursive: true });
 for (const name of await readdir(resolve(root, 'rooms'))) {
-  if (/^room\d+\.jpg$/.test(name)) await copyFile(resolve(root, 'rooms', name), resolve(dist, 'rooms', name));
+  if (/^room\d+\.(spz|jpg)$/.test(name)) await copyFile(resolve(root, 'rooms', name), resolve(dist, 'rooms', name));
 }
 console.log('Static gallery prepared in dist/');

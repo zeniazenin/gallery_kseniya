@@ -8,13 +8,17 @@
   --font: 'Inter Tight', 'Inter', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   --fg: #fff;
   --bg: #000;
-  --gutter: clamp(20px, 3.2vw, 48px);
+  --gutter: clamp(16px, 3.2vw, 48px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
   --track: 0.28em;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+html, body { height: 100%; height: 100dvh; }
 body {
   margin: 0;
   background: var(--bg);
@@ -34,6 +38,17 @@ body {
   width: 100%; height: 100%;
   display: block;
   background: #000;
+}
+
+/* Visually hidden but rendered so iOS Safari never throttles live webcam decoding */
+.cam-feed {
+  position: fixed;
+  left: -10px;
+  top: -10px;
+  width: 1px;
+  height: 1px;
+  opacity: 0.001;
+  pointer-events: none;
 }
 
 #vignette {
@@ -78,12 +93,14 @@ body.ready .ui { opacity: 1; }
 }
 
 .ui-top {
-  top: var(--gutter); left: var(--gutter); right: var(--gutter);
+  top: calc(var(--gutter) + var(--safe-t));
+  left: calc(var(--gutter) + var(--safe-l));
+  right: calc(var(--gutter) + var(--safe-r));
   display: flex; justify-content: space-between; align-items: baseline;
   font-size: 11px; letter-spacing: var(--track); text-transform: uppercase; font-weight: 500;
 }
 .wordmark { white-space: nowrap; }
-.topnav { display: flex; gap: 2.2em; }
+.topnav { display: flex; gap: clamp(1.2em, 2.2em, 2.4em); }
 .link { position: relative; }
 .link::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 1px;
@@ -96,11 +113,11 @@ body.ready .ui { opacity: 1; }
   top: 50%; transform: translateY(-50%);
   font-size: 11px; letter-spacing: var(--track); text-transform: uppercase; font-weight: 500;
 }
-.ui-side-left { left: var(--gutter); }
-.ui-side-right { right: var(--gutter); }
+.ui-side-left { left: calc(var(--gutter) + var(--safe-l)); }
+.ui-side-right { right: calc(var(--gutter) + var(--safe-r)); }
 .arrow {
   display: inline-flex; align-items: center; gap: 0.9em;
-  padding: 1.2em 0;
+  padding: 1.2em 0.4em;
   opacity: 0.7; transition: opacity 0.3s var(--ease), transform 0.5s var(--ease);
 }
 .arrow:hover, .arrow:focus-visible { opacity: 1; }
@@ -111,11 +128,13 @@ body.ready .ui { opacity: 1; }
 @media (min-width: 720px) { .arrow-text { display: inline; } }
 
 .ui-bottom {
-  left: var(--gutter); right: var(--gutter); bottom: var(--gutter);
+  left: calc(var(--gutter) + var(--safe-l));
+  right: calc(var(--gutter) + var(--safe-r));
+  bottom: calc(var(--gutter) + var(--safe-b));
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: end;
-  gap: 24px;
+  gap: clamp(12px, 2vw, 24px);
 }
 
 .caption { min-width: 0; }
@@ -158,7 +177,15 @@ body.switching .caption > * { opacity: 0; transform: translateY(6px); }
 @media (max-width: 719px) {
   .dots { display: none; }
   .ui-bottom { grid-template-columns: 1fr auto; }
-  .hint { bottom: auto; top: calc(var(--gutter) + 44px); }
+  .index { font-size: clamp(44px, 12vw, 72px); }
+  .hint { bottom: auto; top: calc(var(--gutter) + var(--safe-t) + 42px); }
+  .ui .status, .ui .recenter { padding: 8px 0; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .index { font-size: clamp(36px, 8vh, 56px); }
+  .dots { display: none; }
+  .ui-bottom { grid-template-columns: 1fr auto; }
+  .hint { top: auto; bottom: calc(var(--gutter) + var(--safe-b) + 8px); font-size: 10px; }
 }
 
 .ui .status {
@@ -236,7 +263,9 @@ kbd { font: inherit; border: 1px solid rgba(255,255,255,0.35); padding: 0 0.5em;
 .fine { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.5; margin: 0; }
 
 .close {
-  position: fixed; top: var(--gutter); right: var(--gutter);
+  position: fixed;
+  top: calc(var(--gutter) + var(--safe-t));
+  right: calc(var(--gutter) + var(--safe-r));
   font: inherit; font-size: 11px; letter-spacing: var(--track); text-transform: uppercase; font-weight: 500;
   color: #fff; background: none; border: 0; cursor: pointer; padding: 6px 0;
 }
